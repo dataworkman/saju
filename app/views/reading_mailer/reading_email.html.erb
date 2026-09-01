@@ -1,0 +1,9 @@
+<% if params[:locale].to_s == "ko" %>
+  <p>안녕하세요.</p>
+  <p>요청하신 사주 리딩 PDF를 첨부했습니다.</p>
+  <p>이 메일은 입력하신 주소로만 발송되며, 리딩 데이터는 앱에 저장되지 않습니다.</p>
+<% else %>
+  <p>Hello,</p>
+  <p>Your personalized SAJU reading is attached as a PDF.</p>
+  <p>This email was sent only to the address you entered. Your reading data is not stored by the app.</p>
+<% end %>

@@ -1,0 +1,29 @@
+<%= render "shared/nav" %>
+<main class="webtoon-flow">
+  <section class="flow-scene flow-intro">
+    <div class="flow-copy">
+      <p class="scene-label">SAJU · PROLOGUE</p>
+      <h1><%= current_locale == :ko ? "당신의 이야기는" : "Your story" %><br><em><%= current_locale == :ko ? "여기서 시작돼요." : "begins here." %></em></h1>
+      <div class="speech"><%= current_locale == :ko ? "어서 와요. 먼저 태어난 순간의 작은 좌표를 알려주세요." : "Welcome. Tell me the small coordinates of your beginning." %></div>
+    </div>
+    <%= image_tag "saju-guide.png", class: "guide-illustration flow-guide", alt: current_locale == :ko ? "사주 안내자" : "Saju guide" %>
+    <div class="scroll-cue">↓ <%= current_locale == :ko ? "아래로 내려 시작하기" : "Scroll to begin" %></div>
+  </section>
+  <section class="flow-scene flow-form-scene">
+    <div class="scene-label"><%= current_locale == :ko ? "장면 01 · 출생의 좌표" : "SCENE 01 · BIRTH COORDINATES" %></div>
+    <div class="speech speech-left"><%= current_locale == :ko ? "달력 아이콘과 시계 아이콘을 눌러도 되고, 직접 입력해도 괜찮아요. 한 번만 적으면 됩니다." : "Use the calendar and clock controls, or type directly. Each detail is entered just once." %></div>
+    <% if @input_error %><p class="form-error"><%= @input_error %></p><% end %>
+    <%= form_with url: review_reading_path(locale: current_locale), method: :post, class: "reading-form webtoon-form" do |form| %>
+      <label><%= current_locale == :ko ? "이름 또는 닉네임" : "Name or nickname" %> <span><%= current_locale == :ko ? "선택" : "optional" %></span><%= form.text_field :name, placeholder: current_locale == :ko ? "어떻게 불러드릴까요?" : "How should we address you?", autocomplete: "off" %></label>
+      <label><%= current_locale == :ko ? "이메일" : "Email" %> <span><%= current_locale == :ko ? "PDF 받을 주소" : "for your PDF" %></span><%= form.email_field :email, placeholder: "you@example.com", autocomplete: "email", required: true %></label>
+      <label><%= current_locale == :ko ? "성별" : "Gender" %> <span><%= current_locale == :ko ? "대운 계산용 · 선택" : "for luck cycles · optional" %></span><%= form.select :gender, [[current_locale == :ko ? "선택하지 않음" : "Prefer not to say", ""], [current_locale == :ko ? "남성" : "Male", "male"], [current_locale == :ko ? "여성" : "Female", "female"]], {}, selected: @input&.[](:gender) %></label>
+      <label><%= current_locale == :ko ? "달력 기준" : "Calendar" %> <span><%= current_locale == :ko ? "실제 출생 기록 기준" : "Use the calendar on your birth record" %></span><%= form.select :calendar, [[current_locale == :ko ? "양력" : "Solar", "solar"], [current_locale == :ko ? "음력" : "Lunar", "lunar"]], {}, selected: @input&.[](:calendar).presence || "solar" %></label>
+      <label class="leap-month-option"><%= form.check_box :is_leap_month, { checked: @input&.[](:is_leap_month).to_s == "1" || @input&.[](:is_leap_month) == true }, "true", "false" %> <%= current_locale == :ko ? "음력 윤달입니다" : "This is a lunar leap month" %></label>
+      <div class="two-col"><label><%= current_locale == :ko ? "생년월일" : "Birth date" %><%= form.date_field :birth_date, autocomplete: "bday", value: normalized_date_value(@input&.[](:birth_date)), required: true %></label><label><%= current_locale == :ko ? "출생 시간" : "Birth time" %><%= form.text_field :birth_time, autocomplete: "off", inputmode: "numeric", placeholder: current_locale == :ko ? "예: 오전 7:00 또는 19:00" : "e.g. 7:00 AM or 19:00", value: @input&.[](:birth_time), required: true %></label></div>
+      <label><%= current_locale == :ko ? "출생지" : "Birthplace" %> <span><%= current_locale == :ko ? "도시, 국가" : "city, country" %></span><%= form.text_field :birthplace, placeholder: current_locale == :ko ? "예: 서울, 대한민국" : "e.g. Los Angeles, United States", required: true, value: @input&.[](:birthplace) %></label>
+      <label><%= current_locale == :ko ? "시간대" : "Time zone" %><%= form.select :timezone, ["America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "Asia/Seoul", "Europe/London"], {}, required: true, selected: @input&.[](:timezone).presence || (current_locale == :ko ? "Asia/Seoul" : "America/New_York") %></label>
+      <p class="form-note"><%= current_locale == :ko ? "입력 정보는 이 리딩에만 사용되며 저장되지 않습니다." : "Your details are used only for this reading and are never saved." %></p>
+      <%= form.submit(current_locale == :ko ? "다음 장면으로" : "Continue to the next scene", class: "button button-primary") %>
+    <% end %>
+  </section>
+</main>

@@ -1,0 +1,25 @@
+<%= render "shared/nav" %>
+<main class="landing">
+  <section class="landing-hero page-shell">
+    <div class="landing-copy">
+      <p class="eyebrow"><%= current_locale == :ko ? "한국의 사주팔자 리딩" : "A Korean Four Pillars reading" %></p>
+      <h1><%= current_locale == :ko ? "당신의 운명을\n읽어 볼께요." : "Let’s read\nyour destiny." %></h1>
+      <p class="landing-lede"><%= current_locale == :ko ? "태어난 순간의 좌표를 바탕으로, 타고난 기질과 지금의 선택을 한 장면씩 풀어드립니다." : "Using the coordinates of your birth, we unfold your natural tendencies and choices in a clear, personal story." %></p>
+      <div class="landing-actions">
+        <%= link_to(current_locale == :ko ? "내 리딩 시작하기" : "Begin my reading", new_reading_path(locale: current_locale), class: "button button-primary") %>
+        <span class="landing-note"><%= current_locale == :ko ? "약 3분 · 이메일로 PDF 제공" : "About 3 min · PDF by email" %></span>
+      </div>
+    </div>
+    <div class="landing-visual">
+      <div class="visual-glow"></div>
+      <%= image_tag "saju-guide.png", class: "landing-character", alt: current_locale == :ko ? "사주 안내자 캐릭터" : "Saju guide character" %>
+      <div class="visual-card visual-card-top"><span>YOUR STORY</span><strong><%= current_locale == :ko ? "한 장면씩" : "One scene" %></strong></div>
+      <div class="visual-card visual-card-bottom"><span><%= current_locale == :ko ? "전통의 언어" : "TRADITIONAL WISDOM" %></span><strong>SAJU</strong></div>
+    </div>
+  </section>
+  <section class="landing-proof page-shell">
+    <div><span>01</span><h3><%= current_locale == :ko ? "계산은 정교하게" : "Precisely calculated" %></h3><p><%= current_locale == :ko ? "네 기둥과 오행의 구조를 먼저 계산합니다." : "We start with the structure of your Four Pillars and five elements." %></p></div>
+    <div><span>02</span><h3><%= current_locale == :ko ? "설명은 쉽게" : "Clearly explained" %></h3><p><%= current_locale == :ko ? "어려운 용어를 일상의 언어와 장면으로 바꿉니다." : "Traditional terms become clear, everyday language and scenes." %></p></div>
+    <div><span>03</span><h3><%= current_locale == :ko ? "리포트는 나답게" : "Made personal" %></h3><p><%= current_locale == :ko ? "당신의 데이터에 맞춘 웹툰형 리딩과 PDF를 제공합니다." : "A webtoon-style reading and PDF shaped around your data." %></p></div>
+  </section>
+</main>

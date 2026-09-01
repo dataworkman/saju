@@ -1,0 +1,41 @@
+<%= render "shared/nav" %>
+<% luck_data = @chart[:luck_pillars]; luck_entries = luck_data.is_a?(Hash) ? (luck_data[:pillars] || luck_data["pillars"]) : luck_data; wuxing_counts = (@chart[:wuxing_count] || {}).map { |name, count| "#{name} #{count}" }.join(", "); yongsin = @chart.dig(:fortune_analysis, :yongsin, :primaryYongSin) || "—" %>
+<% pillar_keys = [:year, :month, :day, :hour] %>
+<% pillar_labels = current_locale == :ko ? ["년주", "월주", "일주", "시주"] : ["YEAR", "MONTH", "DAY", "HOUR"] %>
+<% basic = @chart.dig(:fortune_analysis, :basic) || {} %>
+<main class="webtoon-report">
+  <% if Array(luck_entries).empty? %><div class="luck-notice"><strong><%= current_locale == :ko ? "대운을 계산하려면 성별 선택이 필요합니다." : "Select a gender to calculate the luck cycle." %></strong><span><%= current_locale == :ko ? "대운의 진행 방향이 성별에 따라 달라질 수 있어 임의로 계산하지 않았습니다. 시작 화면에서 성별을 선택한 뒤 새 리포트를 만들어 주세요." : "The direction of the luck cycle can depend on gender, so it is not guessed. Select a gender on the start screen and create a new report." %></span></div><% end %>
+  <section class="toon-cover"><div class="cover-stars">사주 · SAJU</div><%= image_tag "saju-guide.png", class: "guide-illustration guide-report", alt: current_locale == :ko ? "사주 안내자" : "Saju guide" %><div class="cover-copy"><p class="eyebrow"><%= current_locale == :ko ? "당신만을 위한 이야기" : "A story written for you" %></p><h1><%= current_locale == :ko ? "당신의 결을" : "Let’s read" %><br><em><%= current_locale == :ko ? "읽어볼게요." : "your pattern." %></em></h1><p><%= current_locale == :ko ? "천천히 아래로 내려보세요. 당신의 네 기둥을 한 장면씩 풀어드립니다." : "Scroll slowly. Your Four Pillars will unfold, one scene at a time." %></p></div></section>
+  <section class="chart-scene"><div class="scene-label"><%= current_locale == :ko ? "첫 번째 장면 · 당신의 네 기둥" : "SCENE 01 · YOUR FOUR PILLARS" %></div><div class="speech speech-left"><%= current_locale == :ko ? "먼저 태어난 순간의 좌표를 볼게요." : "First, let’s look at the coordinates of your beginning." %></div><div class="pillar-scroll"><% [["년주", :year, "Your roots"], ["월주", :month, "Your seasons"], ["일주", :day, "Your core"], ["시주", :hour, "Your horizon"]].each do |label, key, english| %><div class="pillar-panel"><span><%= current_locale == :ko ? label : english %></span><strong><%= @chart.dig(:pillars, key) %></strong><small><%= label %></small></div><% end %></div><div class="speech speech-right"><%= current_locale == :ko ? "이 네 개의 기둥이 오늘의 당신을 설명하는 출발점이에요." : "These four pillars are the starting point for understanding you today." %></div></section>
+  <section class="report-toc" aria-label="<%= current_locale == :ko ? '리포트 목차' : 'Report contents' %>">
+    <div class="scene-label"><%= current_locale == :ko ? "이 리포트에서 다루는 내용" : "INSIDE YOUR READING" %></div>
+    <h2><%= current_locale == :ko ? "당신의 사주를 13장면으로 읽습니다" : "Your reading in 13 chapters" %></h2>
+    <div class="toc-list">
+      <% @report[:sections].each_with_index do |section, index| %>
+        <a href="#chapter-<%= index + 1 %>"><span><%= format("%02d", index + 1) %></span><strong><%= section[:title] %></strong><i>↘</i></a>
+      <% end %>
+    </div>
+  </section>
+  <section class="result-table-scene">
+    <div class="scene-label"><%= current_locale == :ko ? "결과표 · 원국 한눈에 보기" : "YOUR CHART · AT A GLANCE" %></div>
+    <h2><%= current_locale == :ko ? "당신의 사주 원국" : "Your Four Pillars chart" %></h2>
+    <p class="table-intro"><%= current_locale == :ko ? "위에서 아래로 읽으면 각 기둥의 글자와 그 글자가 속한 오행을 한눈에 볼 수 있어요." : "Read across the chart to see each pillar and the elements represented by its characters." %></p>
+    <p class="calculation-note"><%= current_locale == :ko ? "계산 기준: #{basic[:calendar] == 'lunar' ? '음력' : '양력'}#{basic[:isLeapMonth] ? ' · 윤달' : ''} · 절기 기준 월주 · #{basic[:birthCity] || '출생지 미상'}" : "Basis: #{basic[:calendar] == 'lunar' ? 'lunar' : 'solar'}#{basic[:isLeapMonth] ? ' · leap month' : ''} · solar-term month · #{basic[:birthCity] || 'birthplace unavailable'}" %></p>
+    <div class="saju-table-wrap">
+      <table class="saju-table">
+        <thead><tr><th><%= current_locale == :ko ? "구분" : "ROW" %></th><% pillar_keys.each_with_index do |key, index| %><th><%= pillar_labels[index] %><small><%= @chart.dig(:pillars, key) %></small></th><% end %></tr></thead>
+        <tbody>
+          <tr><th><%= current_locale == :ko ? "천간" : "STEM" %></th><% pillar_keys.each do |key| %><td><strong><%= basic.dig(key, :stem) || @chart.dig(:pillars, key).to_s[0] %></strong><span><%= basic.dig(key, :stemElement) || "—" %></span></td><% end %></tr>
+          <tr><th><%= current_locale == :ko ? "십성" : "TEN GOD" %></th><% pillar_keys.each do |key| %><td><%= @chart.dig(:ten_gods, key, :stem) || "—" %></td><% end %></tr>
+          <tr><th><%= current_locale == :ko ? "지지" : "BRANCH" %></th><% pillar_keys.each do |key| %><td><strong><%= basic.dig(key, :branch) || @chart.dig(:pillars, key).to_s[1] %></strong><span><%= basic.dig(key, :branchElement) || "—" %></span></td><% end %></tr>
+          <tr><th><%= current_locale == :ko ? "십성" : "TEN GOD" %></th><% pillar_keys.each do |key| %><td><%= @chart.dig(:ten_gods, key, :branch) || "—" %></td><% end %></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="element-summary"><span><%= current_locale == :ko ? "오행 분포" : "FIVE ELEMENTS" %></span><% @chart[:wuxing_count].each do |element, count| %><b><%= element %> <em><%= count %></em></b><% end %></div>
+  </section>
+  <section class="engine-scene"><div class="scene-label"><%= current_locale == :ko ? "장면 02 · 계산된 기질" : "SCENE 02 · YOUR CALCULATED PATTERN" %></div><div class="engine-dialogue"><div class="fact-card"><span><%= current_locale == :ko ? "일간 오행" : "DAY STEM ELEMENT" %></span><strong><%= @chart.dig(:day_element, :stem) %></strong><small><%= current_locale == :ko ? "나를 나타내는 중심 기운" : "The element representing your core" %></small></div><div class="fact-card"><span><%= current_locale == :ko ? "음양" : "YIN · YANG" %></span><strong><%= @chart.dig(:day_yin_yang, :stem) %></strong><small><%= current_locale == :ko ? "일간의 성질" : "The quality of your day stem" %></small></div><div class="fact-card"><span><%= current_locale == :ko ? "용신" : "YONGSIN" %></span><strong><%= yongsin %></strong><small><%= current_locale == :ko ? "부족한 균형을 보완하는 참고값" : "A reference for balance" %></small></div></div><div class="luck-row"><span><%= current_locale == :ko ? "전체 대운 흐름" : "FULL LUCK CYCLE" %></span><% Array(luck_entries).each do |luck| %><b><%= luck[:age] || luck["age"] %><%= current_locale == :ko ? "세" : "y" %> · <%= luck[:korean] || luck["korean"] %></b><% end %></div><div class="engine-summary"><span><%= current_locale == :ko ? "계산 결과를 쉽게 읽는 법" : "HOW TO READ THIS" %></span><%= current_locale == :ko ? "일간은 나를 나타내는 중심 기운이고, 오행 개수(#{wuxing_counts})는 네 기둥 전체의 분포입니다. 용신은 #{yongsin}이며, 부족한 균형을 생활에서 보완할 때 참고하는 값입니다." : "Your day stem is your core element; the full-chart element counts (#{wuxing_counts}) show distribution. Yongsin is #{yongsin}, a reference for restoring balance in daily life." %></div><div class="speech speech-left"><%= current_locale == :ko ? "이제부터 계산된 값이 실제 생활에서 어떤 뜻인지 장면마다 쉽게 풀어드릴게요." : "Now I’ll translate each calculated value into something you can recognize in daily life." %></div></section>
+  <% poses = %w[saju-guide.png saju-guide-seated.png saju-guide-explain.png saju-guide-point.png] %>
+  <% @report[:sections].each_with_index do |section, index| %><section id="chapter-<%= index + 1 %>" class="toon-scene scene-<%= index.even? ? 'warm' : 'plum' %>"><div class="scene-label"><%= current_locale == :ko ? "장면 #{format('%02d', index + 3)} · #{section[:title]}" : "SCENE #{format('%02d', index + 3)} · #{section[:title]}" %></div><%= image_tag poses[index % poses.length], class: "scene-guide pose-#{index % poses.length}", alt: "" %><div class="speech speech-main"><p><%= section[:body] %></p></div><div class="speech speech-note"><span><%= current_locale == :ko ? "안내자의 메모" : "A note from your guide" %></span><%= section[:takeaway] %></div></section><% end %>
+  <section class="toon-ending"><%= image_tag "saju-guide.png", class: "ending-guide", alt: "" %><div class="speech speech-main"><p><%= @report[:disclaimer] %></p></div><p class="microcopy"><%= current_locale == :ko ? "이 프라이빗 리포트는 한 번 열람하면 삭제됩니다." : "This private report is available once and is then removed." %></p></section>
+</main>
