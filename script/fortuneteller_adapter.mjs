@@ -3,13 +3,17 @@ import { handleAnalyzeSaju } from "../vendor/fortuneteller/dist/tools/analyze_sa
 import { handleGetFortuneByPeriod } from "../vendor/fortuneteller/dist/tools/get_fortune_by_period.js";
 
 const input = JSON.parse(readFileSync(0, "utf8"));
+if (!["male", "female"].includes(input.gender)) {
+  throw new Error("gender is required for fortuneteller luck-cycle analysis");
+}
+
 const base = {
   birthDate: input.birth_date,
   birthTime: input.birth_time,
   birthCity: input.birth_city || "서울",
   calendar: input.calendar || "solar",
   isLeapMonth: Boolean(input.is_leap_month),
-  gender: input.gender || "male",
+  gender: input.gender,
 };
 
 const [basic, yongsin, fortune, career, wealth, health, love] = await Promise.all([

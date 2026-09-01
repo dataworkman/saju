@@ -13,7 +13,7 @@ class ReadingsController < ApplicationController
 
   def review
     @input = normalized_input
-    return render_invalid_input unless valid_input?
+    render_invalid_input unless valid_input?
   end
 
   def generate
@@ -49,7 +49,7 @@ class ReadingsController < ApplicationController
     return render :expired, status: :gone unless payload
     Rails.cache.delete("saju-report:#{params[:token]}")
     @chart, @report = payload.values_at(:chart, :report)
-    return render :expired, status: :gone if @report[:version] != REPORT_VERSION
+    render :expired, status: :gone if @report[:version] != REPORT_VERSION
   end
 
   private
@@ -83,7 +83,7 @@ class ReadingsController < ApplicationController
     raw = raw.gsub("오전", "AM").gsub("오후", "PM")
     raw = raw.gsub(/(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분?)?/) { format("%<hour>s:%<minute>02d", hour: Regexp.last_match(1), minute: (Regexp.last_match(2) || "0").to_i) }
     raw = raw.sub(/\A(AM|PM)\s+(.+)\z/, '\\2 \\1')
-    ["%I:%M %p", "%I:%M%p", "%I %p", "%I.%M %p", "%H:%M", "%H.%M"].each do |time_format|
+    [ "%I:%M %p", "%I:%M%p", "%I %p", "%I.%M %p", "%H:%M", "%H.%M" ].each do |time_format|
       return Time.strptime(raw, time_format).strftime("%H:%M")
     rescue ArgumentError
       next
@@ -92,7 +92,7 @@ class ReadingsController < ApplicationController
   end
 
   def render_invalid_input
-    @input_error = current_locale == :ko ? "이메일, 생년월일, 출생지와 출생 시간을 올바르게 입력해 주세요." : "Please enter a valid email, birth date, birthplace, and birth time."
+    @input_error = current_locale == :ko ? "이메일, 생년월일, 출생지, 출생 시간과 성별을 올바르게 입력해 주세요." : "Please enter a valid email, birth date, birthplace, birth time, and gender."
     render :new, status: :unprocessable_entity
   end
 
@@ -106,6 +106,6 @@ class ReadingsController < ApplicationController
   end
 
   def valid_input?
-    @input[:birth_date].present? && @input[:birth_time].present? && @input[:birthplace].present? && @input[:email].to_s.match?(URI::MailTo::EMAIL_REGEXP)
+    @input[:birth_date].present? && @input[:birth_time].present? && @input[:birthplace].present? && %w[male female].include?(@input[:gender].to_s) && @input[:email].to_s.match?(URI::MailTo::EMAIL_REGEXP)
   end
 end

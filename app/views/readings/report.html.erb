@@ -1,5 +1,5 @@
 <%= render "shared/nav" %>
-<% luck_data = @chart[:luck_pillars]; luck_entries = luck_data.is_a?(Hash) ? (luck_data[:pillars] || luck_data["pillars"]) : luck_data; wuxing_counts = (@chart[:wuxing_count] || {}).map { |name, count| "#{name} #{count}" }.join(", "); yongsin = @chart.dig(:fortune_analysis, :yongsin, :primaryYongSin) || "—" %>
+<% luck_data = @chart[:luck_pillars]; luck_entries = luck_data.is_a?(Hash) ? (luck_data[:pillars] || luck_data["pillars"]) : luck_data; wuxing_counts = (@chart[:wuxing_count] || {}).map { |name, count| "#{name} #{count}" }.join(", "); yongsin = @chart.dig(:fortune_analysis, :yongsin, :primaryYongSin) || "—"; trace = @chart[:calculation_trace] || {} %>
 <% pillar_keys = [:year, :month, :day, :hour] %>
 <% pillar_labels = current_locale == :ko ? ["년주", "월주", "일주", "시주"] : ["YEAR", "MONTH", "DAY", "HOUR"] %>
 <% basic = @chart.dig(:fortune_analysis, :basic) || {} %>
@@ -20,7 +20,7 @@
     <div class="scene-label"><%= current_locale == :ko ? "결과표 · 원국 한눈에 보기" : "YOUR CHART · AT A GLANCE" %></div>
     <h2><%= current_locale == :ko ? "당신의 사주 원국" : "Your Four Pillars chart" %></h2>
     <p class="table-intro"><%= current_locale == :ko ? "위에서 아래로 읽으면 각 기둥의 글자와 그 글자가 속한 오행을 한눈에 볼 수 있어요." : "Read across the chart to see each pillar and the elements represented by its characters." %></p>
-    <p class="calculation-note"><%= current_locale == :ko ? "계산 기준: #{basic[:calendar] == 'lunar' ? '음력' : '양력'}#{basic[:isLeapMonth] ? ' · 윤달' : ''} · 절기 기준 월주 · #{basic[:birthCity] || '출생지 미상'}" : "Basis: #{basic[:calendar] == 'lunar' ? 'lunar' : 'solar'}#{basic[:isLeapMonth] ? ' · leap month' : ''} · solar-term month · #{basic[:birthCity] || 'birthplace unavailable'}" %></p>
+    <p class="calculation-note"><%= current_locale == :ko ? "계산 기준: #{basic[:calendar] == 'lunar' ? '음력' : '양력'}#{basic[:isLeapMonth] ? ' · 윤달' : ''} · 절기 기준 월주 · #{trace[:resolved_city] || basic[:birthCity] || '출생지 미상'}#{trace[:true_solar_time_applied] ? ' · 진태양시 보정' : ' · 표준시 기준'}" : "Basis: #{basic[:calendar] == 'lunar' ? 'lunar' : 'solar'}#{basic[:isLeapMonth] ? ' · leap month' : ''} · solar-term month · #{trace[:resolved_city] || basic[:birthCity] || 'birthplace unavailable'}#{trace[:true_solar_time_applied] ? ' · true solar time adjusted' : ' · civil time'}" %></p>
     <div class="saju-table-wrap">
       <table class="saju-table">
         <thead><tr><th><%= current_locale == :ko ? "구분" : "ROW" %></th><% pillar_keys.each_with_index do |key, index| %><th><%= pillar_labels[index] %><small><%= @chart.dig(:pillars, key) %></small></th><% end %></tr></thead>
