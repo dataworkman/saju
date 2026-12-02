@@ -16,6 +16,9 @@ class SajuEngineTest < ActiveSupport::TestCase
     assert_equal "서울", chart.dig(:calculation_trace, :resolved_city)
     assert_equal true, chart.dig(:calculation_trace, :true_solar_time_applied)
     assert_equal "1990-05-10", chart.dig(:calculation_trace, :solar_date)
+    assert_equal 9, chart.dig(:luck_pillars, :start_age)
+    assert_equal "임오", chart.dig(:luck_pillars, :pillars, 0, :korean)
+    assert_daeun_follows_manseryeok(chart)
     assert chart.dig(:fortune_analysis, :yongsin, :primaryYongSin).present?
   end
 
@@ -52,6 +55,16 @@ class SajuEngineTest < ActiveSupport::TestCase
     # 1990 입춘 is 11:14 KST. 11:10 is still the previous year even if another table says 11:08.
     assert_equal before_pillars, between_tables[:pillars]
     assert_equal after_pillars, after_term[:pillars]
+    # Fortuneteller's own 입춘 is 11:08, which would flip 대운 direction or drop the start age.
+    # The periods below are manseryeok's KASI ages.
+    assert_equal 10, between_tables.dig(:luck_pillars, :start_age)
+    assert_equal false, between_tables.dig(:luck_pillars, :forward)
+    assert_equal "병자", between_tables.dig(:luck_pillars, :pillars, 0, :korean)
+    assert_equal 10, after_term.dig(:luck_pillars, :start_age)
+    assert_equal true, after_term.dig(:luck_pillars, :forward)
+    assert_equal "기묘", after_term.dig(:luck_pillars, :pillars, 0, :korean)
+    assert_daeun_follows_manseryeok(between_tables)
+    assert_daeun_follows_manseryeok(after_term)
     assert_engines_agree(before_term)
     assert_engines_agree(between_tables)
     assert_engines_agree(after_term)
@@ -127,6 +140,15 @@ class SajuEngineTest < ActiveSupport::TestCase
     assert_includes boundary_error.message, "invalid day boundary"
   end
 
+  test "uses an explicit longitude when the city is not in the table" do
+    chart = chart_for(birthplace: "Smallville", timezone: "America/Chicago", longitude: "-97.5")
+
+    assert_equal "explicit", chart.dig(:calculation_trace, :longitude_source)
+    assert_equal(-97.5, chart.dig(:calculation_trace, :longitude))
+    assert_equal true, chart.dig(:calculation_trace, :true_solar_time_applied)
+    assert_engines_agree(chart)
+  end
+
   private
 
   def chart_for(overrides = {})
@@ -138,6 +160,15 @@ class SajuEngineTest < ActiveSupport::TestCase
       gender: "male",
       calendar: "solar"
     }.merge(overrides))
+  end
+
+  def assert_daeun_follows_manseryeok(chart)
+    luck = chart[:luck_pillars]
+    period = chart.dig(:fortune_analysis, :basic, :daeUn).first
+    assert_equal "manseryeok", luck[:source]
+    assert_equal luck[:start_age], luck[:pillars].first[:age]
+    assert_equal luck[:start_age], period[:startAge]
+    assert_equal luck[:pillars].first[:korean], "#{period[:stem]}#{period[:branch]}"
   end
 
   def assert_engines_agree(chart)

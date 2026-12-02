@@ -7,6 +7,7 @@ Rails.application.routes.draw do
   get "/reading/start", to: "readings#new", as: :new_reading
   post "/reading/review", to: "readings#review", as: :review_reading
   post "/reading/generate", to: "readings#generate", as: :generate_reading
+  get "/reading/status/:token", to: "readings#status", as: :reading_status
   get "/reading/report/:token", to: "readings#report", as: :reading_report
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 

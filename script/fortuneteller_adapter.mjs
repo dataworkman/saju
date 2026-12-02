@@ -49,6 +49,7 @@ try {
     canonicalPillars: input.canonical_pillars,
     instantUtcMs: input.instant_utc_ms,
     solarTermMonthIndex: input.solar_term_month_index,
+    manseryeokDaeun: input.manseryeok_daeun,
   };
 
   const [basic, yongsin, fortune, career, wealth, health, love] = await Promise.all([

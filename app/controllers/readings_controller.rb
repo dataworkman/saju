@@ -21,38 +21,21 @@ class ReadingsController < ApplicationController
     @input = normalized_input
     return render_invalid_input unless valid_input?
     return render_mailer_not_configured unless mailer_configured?
+    return unless birth_details_valid?
 
-    begin
-      chart = SajuEngine.calculate(@input)
-      findings = InterpretationRules.findings(chart)
-      report = AiProvider.generate_report(findings, report_schema: REPORT_SCHEMA, locale: current_locale.to_s, model_policy: "default")
-      report[:version] = REPORT_VERSION
-      pdf = SajuPdfGenerator.render(chart, report, locale: current_locale.to_s)
-      ReadingMailer.with(
-        to: @input[:email],
-        report: report,
-        pdf: pdf,
-        locale: current_locale.to_s
-      ).reading_email.deliver_now
-    rescue SajuEngine::PillarMismatch
-      Rails.logger.error("SAJU pillar mismatch; reading was not created")
-      @input_error = current_locale == :ko ? "표시되는 사주와 해석에 쓸 사주가 같지 않아 리딩을 만들지 않았습니다." : "The reading was not created because the interpretation did not match the displayed pillars."
-      return render :new, status: :unprocessable_entity
-    rescue ArgumentError => error
-      if error.message.include?("daylight-saving")
-        @input_error = current_locale == :ko ? "선택한 시간대에 없는 시각입니다. 서머타임으로 건너뛴 시간일 수 있습니다." : "That clock time does not exist in the selected time zone. It may fall in a daylight-saving gap."
-        return render :new, status: :unprocessable_entity
-      end
-
-      return render_invalid_input
-    rescue StandardError => error
-      Rails.logger.error("SAJU delivery failed: #{error.class}")
-      @input_error = delivery_error_message(error)
-      return render :new, status: :service_unavailable
-    end
     token = SecureRandom.urlsafe_base64(32)
-    ReportCache.write(token, { chart: chart, report: report })
-    redirect_to reading_report_path(token, locale: current_locale)
+    ReadingRequest.write(token, @input.merge(locale: current_locale.to_s))
+    ReadingStatus.write(token, "queued")
+    ReadingDeliveryJob.perform_later(token)
+    redirect_to reading_status_path(token, locale: current_locale)
+  end
+
+  def status
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    @token = params[:token].to_s
+    @reading_status = ReadingStatus.read(@token)
+    @state = @reading_status["state"]
+    @error_code = @reading_status["error_code"]
   end
 
   def report
@@ -66,9 +49,11 @@ class ReadingsController < ApplicationController
   private
 
   def normalized_input
-    input = params.permit(:name, :email, :birth_date, :calendar_birth_date, :birth_time, :picker_birth_time, :birthplace, :timezone, :gender, :calendar, :is_leap_month, :locale).to_h.symbolize_keys
+    input = params.permit(:name, :email, :birth_date, :calendar_birth_date, :birth_time, :picker_birth_time, :birthplace, :timezone, :gender, :calendar, :is_leap_month, :locale, :day_boundary, :longitude).to_h.symbolize_keys
     input[:calendar] = %w[solar lunar].include?(input[:calendar].to_s) ? input[:calendar].to_s : "solar"
     input[:is_leap_month] = ActiveModel::Type::Boolean.new.cast(input[:is_leap_month])
+    input[:day_boundary] = input[:day_boundary].presence || "midnight"
+    input[:longitude] = input[:longitude].to_s.strip.presence
     raw_date = input[:birth_date].presence || input[:calendar_birth_date]
     raw_time = input[:birth_time].presence || input[:picker_birth_time]
     input[:birth_date] = normalize_date(raw_date) || raw_date.to_s.strip.presence
@@ -100,6 +85,19 @@ class ReadingsController < ApplicationController
       next
     end
     nil
+  end
+
+  def birth_details_valid?
+    SajuEngine.validate_input!(@input)
+    true
+  rescue ArgumentError => error
+    if error.message.include?("invalid longitude")
+      @input_error = current_locale == :ko ? "경도는 -180에서 180 사이의 숫자로 입력해 주세요. 동경은 양수입니다." : "Enter longitude as a number from -180 to 180. East is positive."
+    else
+      @input_error = current_locale == :ko ? "이메일, 생년월일, 출생지, 출생 시간과 성별을 올바르게 입력해 주세요." : "Please enter a valid email, birth date, birthplace, birth time, and gender."
+    end
+    render :new, status: :unprocessable_entity
+    false
   end
 
   def render_invalid_input
