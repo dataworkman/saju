@@ -34,6 +34,19 @@ export function getAdjustedBirthInstantForSaju(solarDate, birthTime, birthCity) 
     return addMinutes(wall, offsetMin);
 }
 /**
+ * 사주 객체에 절대 시각이 있으면 그 시각을 쓰고, 없으면 한국 벽시계+경도 보정을 쓴다.
+ * @param sajuData
+ */
+export function birthInstantForSaju(sajuData) {
+    if (sajuData && sajuData.birthInstantUtc != null) {
+        const value = sajuData.birthInstantUtc;
+        const date = value instanceof Date ? value : new Date(value);
+        if (!Number.isNaN(date.getTime()))
+            return date;
+    }
+    return getAdjustedBirthInstantForSaju(sajuData.birthDate, sajuData.birthTime, sajuData.birthCity);
+}
+/**
  * ISO 날짜 문자열 파싱
  * @param dateString - ISO 형식 날짜 문자열
  * @returns Date 객체

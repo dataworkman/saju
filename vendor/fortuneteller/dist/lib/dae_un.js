@@ -6,7 +6,7 @@ import { getHeavenlyStemByIndex } from '../data/heavenly_stems.js';
 import { getEarthlyBranchByIndex } from '../data/earthly_branches.js';
 import { getNextJieSolarTermByInstant, getPreviousJieSolarTermByInstant } from '../data/solar_terms.js';
 import { daeUnCache, generateDaeUnCacheKey } from './performance_cache.js';
-import { getAdjustedBirthInstantForSaju } from '../utils/date.js';
+import { birthInstantForSaju } from '../utils/date.js';
 /**
  * 대운 계산 메인 함수 (캐싱 적용)
  */
@@ -81,7 +81,7 @@ export function getDaeUnAtAge(sajuData, age) {
  */
 function calculateDaeUnStartAge(sajuData) {
     // 만세력 기준: 출생일시를 정확히 반영 (대한민국 벽시계·썸머타임 반영)
-    const birthDate = getAdjustedBirthInstantForSaju(sajuData.birthDate, sajuData.birthTime, sajuData.birthCity);
+    const birthDate = birthInstantForSaju(sajuData);
     const isForward = isDaeUnForward(sajuData);
     let targetSolarTerm;
     if (isForward) {

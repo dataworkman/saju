@@ -2,6 +2,7 @@ class ReadingsController < ApplicationController
   require "uri"
   require "date"
   require "time"
+  rate_limit to: 5, within: 1.minute, only: :generate, name: "reading-generate", with: -> { render_rate_limited }
   REPORT_SCHEMA = [
     "About Saju", "My Four Pillars", "Day Pillar Personality", "Ten Gods", "Twelve Fortunes",
     "Sinsal & Gwiin", "Love & Marriage", "Wealth", "Career", "Health", "My Major Luck",
@@ -33,21 +34,31 @@ class ReadingsController < ApplicationController
         pdf: pdf,
         locale: current_locale.to_s
       ).reading_email.deliver_now
+    rescue SajuEngine::PillarMismatch
+      Rails.logger.error("SAJU pillar mismatch; reading was not created")
+      @input_error = current_locale == :ko ? "표시되는 사주와 해석에 쓸 사주가 같지 않아 리딩을 만들지 않았습니다." : "The reading was not created because the interpretation did not match the displayed pillars."
+      return render :new, status: :unprocessable_entity
+    rescue ArgumentError => error
+      if error.message.include?("daylight-saving")
+        @input_error = current_locale == :ko ? "선택한 시간대에 없는 시각입니다. 서머타임으로 건너뛴 시간일 수 있습니다." : "That clock time does not exist in the selected time zone. It may fall in a daylight-saving gap."
+        return render :new, status: :unprocessable_entity
+      end
+
+      return render_invalid_input
     rescue StandardError => error
-      Rails.logger.error("SAJU email delivery failed: #{error.class}: #{error.message}")
-      @input_error = current_locale == :ko ? "검증된 Gemini 해석을 만들지 못했습니다. API 상태를 확인한 뒤 다시 시도해 주세요. 임의의 결과는 표시하지 않았습니다." : "We could not create a verified Gemini reading. Check the API status and try again. No invented result was shown."
+      Rails.logger.error("SAJU delivery failed: #{error.class}")
+      @input_error = delivery_error_message(error)
       return render :new, status: :service_unavailable
     end
     token = SecureRandom.urlsafe_base64(32)
-    Rails.cache.write("saju-report:#{token}", { chart: chart, report: report }, expires_in: 15.minutes)
+    ReportCache.write(token, { chart: chart, report: report })
     redirect_to reading_report_path(token, locale: current_locale)
   end
 
   def report
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
-    payload = Rails.cache.read("saju-report:#{params[:token]}")
+    payload = ReportCache.take(params[:token])
     return render :expired, status: :gone unless payload
-    Rails.cache.delete("saju-report:#{params[:token]}")
     @chart, @report = payload.values_at(:chart, :report)
     render :expired, status: :gone if @report[:version] != REPORT_VERSION
   end
@@ -94,6 +105,21 @@ class ReadingsController < ApplicationController
   def render_invalid_input
     @input_error = current_locale == :ko ? "이메일, 생년월일, 출생지, 출생 시간과 성별을 올바르게 입력해 주세요." : "Please enter a valid email, birth date, birthplace, birth time, and gender."
     render :new, status: :unprocessable_entity
+  end
+
+  def render_rate_limited
+    @input = normalized_input
+    @input_error = current_locale == :ko ? "요청이 너무 많습니다. 1분 뒤에 다시 시도해 주세요." : "Too many reading requests. Please wait a minute and try again."
+    render :new, status: :too_many_requests
+  end
+
+  def delivery_error_message(error)
+    message = error.message.to_s
+    if message.include?("Korean PDF font") || message.include?("reportlab") || message.include?("PDF generation failed")
+      return current_locale == :ko ? "PDF를 만들지 못했습니다. reportlab과 한글 TrueType 폰트(fonts-nanum)를 확인해 주세요." : "The PDF could not be created. Check that reportlab and a Korean TrueType font (fonts-nanum) are installed."
+    end
+
+    current_locale == :ko ? "검증된 Gemini 해석을 만들지 못했습니다. API 상태를 확인한 뒤 다시 시도해 주세요. 임의의 결과는 표시하지 않았습니다." : "We could not create a verified Gemini reading. Check the API status and try again. No invented result was shown."
   end
 
   def render_mailer_not_configured

@@ -1,27 +1,61 @@
 import json
 import os
 import sys
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.lib.enums import TA_CENTER
-from reportlab.lib.units import mm
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+
+try:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.enums import TA_CENTER
+    from reportlab.lib.units import mm
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+except ImportError:
+    raise SystemExit(
+        "reportlab is not installed. Install it with: pip install reportlab "
+        "(Debian/Ubuntu package: python3-reportlab)"
+    )
+
+# reportlab TTFont reads TrueType glyf outlines only. Noto CJK .ttc files are
+# PostScript/CFF collections and are skipped when registration fails.
+FONT_CANDIDATES = [
+    os.environ.get("SAJU_PDF_FONT"),
+    "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+    "/usr/share/fonts/truetype/nanum/NanumBarunGothic.ttf",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansKR-Regular.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansCJKkr-Regular.otf",
+    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+    "/Library/Fonts/Arial Unicode.ttf",
+    os.path.expanduser("~/Library/Fonts/Arial Unicode.ttf"),
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+]
+
+
+def register_korean_font():
+    errors = []
+    for path in FONT_CANDIDATES:
+        if not path or not os.path.exists(path):
+            continue
+        try:
+            kwargs = {"subfontIndex": 0} if path.lower().endswith(".ttc") else {}
+            pdfmetrics.registerFont(TTFont("SajuKorean", path, **kwargs))
+            return "SajuKorean"
+        except Exception as exc:
+            errors.append(f"{path}: {exc}")
+    detail = "; ".join(errors) if errors else "no candidate file was found"
+    raise SystemExit(
+        "Korean PDF font could not be loaded. Install a TrueType Hangul font "
+        "(Ubuntu: fonts-nanum) or set SAJU_PDF_FONT to a .ttf/.otf file. "
+        "Noto CJK .ttc collections use PostScript outlines that reportlab cannot read. "
+        f"Tried: {detail}"
+    )
 
 data = json.load(sys.stdin)
 report = data["report"]
 chart = data["chart"]
-font_paths = [
-    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-]
-font_path = next((path for path in font_paths if os.path.exists(path)), None)
-if font_path:
-    pdfmetrics.registerFont(TTFont("SajuKorean", font_path))
-font_name = "SajuKorean" if font_path else "Helvetica"
+font_name = register_korean_font()
 styles = getSampleStyleSheet()
 title = ParagraphStyle("SajuTitle", parent=styles["Title"], fontName=font_name, fontSize=22, leading=30, alignment=TA_CENTER, textColor="#342832", spaceAfter=12)
 intro = ParagraphStyle("SajuIntro", parent=styles["BodyText"], fontName=font_name, fontSize=11, leading=18, textColor="#55494c", spaceAfter=12)

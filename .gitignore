@@ -27,5 +27,8 @@
 # Installed JavaScript dependencies.
 /node_modules
 
+# Local bundle path used by this environment.
+/vendor/bundle
+
 # Ignore key files for decrypting credentials and more.
 /config/*.key

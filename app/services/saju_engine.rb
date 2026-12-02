@@ -5,53 +5,99 @@ require "time"
 require "tzinfo"
 
 class SajuEngine
+  class PillarMismatch < StandardError; end
+
   ENGINE_VERSION = "manseryeok-2.0.0"
-  METHODOLOGY_VERSION = "kasi-solar-terms-v2"
+  METHODOLOGY_VERSION = "kasi-solar-terms-v3"
   FORTUNE_ENGINE_VERSION = "fortuneteller@github:hjsh200219/fortuneteller"
   VALID_GENDERS = %w[male female].freeze
+  # midnight: the date changes at 00:00 of true solar time, so 23:00–23:59
+  # keeps that day's day stem. jasi moves the day at 23:00. splitJasi keeps
+  # the day pillar and only the hour stem uses the next day.
+  DAY_BOUNDARIES = %w[midnight jasi splitJasi].freeze
+  DEFAULT_DAY_BOUNDARY = "midnight"
+  DEFAULT_TIMEZONE = "Asia/Seoul"
 
   def self.calculate(input)
     date = Date.iso8601(input.fetch(:birth_date).to_s)
     calendar = input[:calendar].presence || "solar"
     gender = normalize_gender(input[:gender])
     timezone = normalize_timezone(input[:timezone])
+    day_boundary = normalize_day_boundary(input[:day_boundary])
     time = parse_birth_time(input.fetch(:birth_time))
+    birth_time = format("%<hour>02d:%<minute>02d", hour: time.hour, minute: time.min)
     birth_city = input[:birthplace].to_s
-    payload = { year: date.year, month: date.month, day: date.day, hour: time.hour, minute: time.min, calendar: calendar, is_leap_month: input[:is_leap_month] == true, birth_city: birth_city, timezone: timezone, gender: gender }
+    leap_month = input[:is_leap_month] == true
+    payload = {
+      year: date.year, month: date.month, day: date.day, hour: time.hour, minute: time.min,
+      calendar: calendar, is_leap_month: leap_month, birth_city: birth_city,
+      timezone: timezone, gender: gender, day_boundary: day_boundary
+    }
     stdout, stderr, status = Open3.capture3("node", Rails.root.join("script/calculate_saju.mjs").to_s, stdin_data: JSON.generate(payload))
     raise ArgumentError, stderr.presence || "Saju calculation failed" unless status.success?
 
-        chart = JSON.parse(stdout).deep_symbolize_keys
-        fortune_stdout, fortune_stderr, fortune_status = Open3.capture3(
-          "node", Rails.root.join("script/fortuneteller_adapter.mjs").to_s,
-          stdin_data: JSON.generate(
-            birth_date: date.iso8601,
-            birth_time: format("%<hour>02d:%<minute>02d", hour: time.hour, minute: time.min),
-            gender: gender,
-            birth_city: chart.dig(:calculation_trace, :resolved_city).presence || birth_city.split(/[ ,，]/).first.presence || "서울",
-            calendar: calendar,
-            is_leap_month: input[:is_leap_month] == true
-          )
-        )
-        raise ArgumentError, fortune_stderr.presence || "Fortune analysis failed" unless fortune_status.success?
+    chart = JSON.parse(stdout).deep_symbolize_keys
+    fortune_stdout, fortune_stderr, fortune_status = Open3.capture3(
+      "node", Rails.root.join("script/fortuneteller_adapter.mjs").to_s,
+      stdin_data: JSON.generate(fortune_payload(chart, calendar: calendar, gender: gender, birth_time: birth_time, leap_month: leap_month))
+    )
+    raise ArgumentError, fortune_stderr.presence || "Fortune analysis failed" unless fortune_status.success?
 
-        chart.merge(
-          fortune_analysis: JSON.parse(fortune_stdout).deep_symbolize_keys,
-          engine_version: ENGINE_VERSION,
-          fortune_engine_version: FORTUNE_ENGINE_VERSION,
-          methodology_version: METHODOLOGY_VERSION,
-          normalized_input: {
-            birth_date: date.iso8601,
-            birth_time: format("%<hour>02d:%<minute>02d", hour: time.hour, minute: time.min),
-            calendar: calendar,
-            is_leap_month: input[:is_leap_month] == true,
-            birthplace: birth_city,
-            timezone: timezone,
-            gender: gender
-          }
-        )
+    chart = chart.merge(
+      fortune_analysis: JSON.parse(fortune_stdout).deep_symbolize_keys,
+      engine_version: ENGINE_VERSION,
+      fortune_engine_version: FORTUNE_ENGINE_VERSION,
+      methodology_version: METHODOLOGY_VERSION,
+      normalized_input: {
+        birth_date: date.iso8601,
+        birth_time: birth_time,
+        calendar: calendar,
+        is_leap_month: leap_month,
+        birthplace: birth_city,
+        timezone: timezone,
+        gender: gender,
+        day_boundary: day_boundary
+      }
+    )
+    ensure_pillars_agree!(chart)
+    chart
+  rescue PillarMismatch
+    raise
   rescue Date::Error, ArgumentError => error
+    if error.message.to_s.include?("interpretation pillars")
+      raise PillarMismatch, "interpretation pillars do not match the displayed pillars"
+    end
+
     raise ArgumentError, "Invalid birth information: #{error.message}"
+  end
+
+  def self.fortune_payload(chart, calendar:, gender:, birth_time:, leap_month:)
+    trace = chart.fetch(:calculation_trace)
+    {
+      solar_date: trace.fetch(:solar_date),
+      birth_time: birth_time,
+      gender: gender,
+      birth_city: trace[:resolved_city].presence || "서울",
+      calendar: calendar,
+      is_leap_month: leap_month,
+      canonical_pillars: chart.fetch(:pillars),
+      instant_utc_ms: trace.fetch(:instant_utc_ms),
+      solar_term_month_index: trace[:solar_term_month_index]
+    }
+  end
+
+  def self.ensure_pillars_agree!(chart)
+    interpreted = interpreted_pillars(chart.dig(:fortune_analysis, :basic) || {})
+    return if interpreted == chart[:pillars]
+
+    raise PillarMismatch, "interpretation pillars do not match the displayed pillars"
+  end
+
+  def self.interpreted_pillars(basic)
+    %i[year month day hour].index_with do |key|
+      pillar = basic[key] || {}
+      "#{pillar[:stem]}#{pillar[:branch]}"
+    end
   end
 
   def self.normalize_gender(value)
@@ -62,11 +108,18 @@ class SajuEngine
   end
 
   def self.normalize_timezone(value)
-    timezone = value.to_s.strip.presence || "Asia/Seoul"
+    timezone = value.to_s.strip.presence || DEFAULT_TIMEZONE
     TZInfo::Timezone.get(timezone)
     timezone
   rescue TZInfo::InvalidTimezoneIdentifier
     raise ArgumentError, "invalid timezone - #{value.inspect}"
+  end
+
+  def self.normalize_day_boundary(value)
+    boundary = value.to_s.strip.presence || DEFAULT_DAY_BOUNDARY
+    return boundary if DAY_BOUNDARIES.include?(boundary)
+
+    raise ArgumentError, "invalid day boundary - #{value.inspect}"
   end
 
   def self.parse_birth_time(value)
@@ -80,4 +133,5 @@ class SajuEngine
     end
     raise ArgumentError, "invalid time format - #{value.inspect}"
   end
+  private_class_method :fortune_payload, :ensure_pillars_agree!, :interpreted_pillars, :normalize_gender, :normalize_timezone, :normalize_day_boundary, :parse_birth_time
 end

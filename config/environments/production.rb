@@ -13,8 +13,9 @@ Rails.application.configure do
     enable_starttls_auto: true
   }
   config.action_mailer.default_url_options = { host: ENV.fetch("APP_HOST", "localhost:3000") }
-  # Replace with an encrypted, short-TTL shared cache when scaling beyond one process.
-  config.cache_store = :memory_store
+  # Shared across Puma workers. Report values are encrypted by ReportCache
+  # (15 minutes, deleted on first view) so the table does not hold plaintext birth data.
+  config.cache_store = :solid_cache_store
   # Settings specified here will take precedence over those in config/application.rb.
 
   # Code is not reloaded between requests.
@@ -57,8 +58,7 @@ Rails.application.configure do
   # Don't log any deprecations.
   config.active_support.report_deprecations = false
 
-  # Replace the default in-process memory cache store with a durable alternative.
-  # config.cache_store = :mem_cache_store
+  # solid_cache_store is set above. Run bin/rails db:migrate so solid_cache_entries exists.
 
   # Replace the default in-process and non-durable queuing backend for Active Job.
   # config.active_job.queue_adapter = :resque

@@ -1,8 +1,12 @@
 require "active_support/core_ext/integer/time"
 
 Rails.application.configure do
-  config.hosts << "100.107.174.72"
-  config.hosts << "macbookpro.tail4b5ed7.ts.net"
+  # Extra hosts for a tailnet or tunnel. Comma-separated, for example
+  # RAILS_DEVELOPMENT_HOSTS=macbook.tailnet.ts.net
+  ENV.fetch("RAILS_DEVELOPMENT_HOSTS", "").split(",").each do |host|
+    host = host.strip
+    config.hosts << host if host.present?
+  end
 
   config.action_mailer.delivery_method = :smtp
   config.action_mailer.raise_delivery_errors = true
@@ -16,10 +20,11 @@ Rails.application.configure do
     enable_starttls_auto: true
   }
   config.action_mailer.default_url_options = { host: ENV.fetch("APP_HOST", "localhost:3000") }
-  # Reports live only in process memory and expire quickly; no personal data is persisted.
+  # Development stays on an in-process cache, so a report link works only in this process.
+  # Production uses solid_cache. ReportCache encrypts the payload either way.
   config.action_controller.perform_caching = true
   config.cache_store = :memory_store
-  # The MVP does not persist customer readings and has no application tables yet.
+  # Customer readings are not application records. solid_cache_entries holds encrypted report ciphertext only.
   config.active_record.migration_error = false
   # Settings specified here will take precedence over those in config/application.rb.
 

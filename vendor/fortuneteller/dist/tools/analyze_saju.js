@@ -2,7 +2,7 @@
  * analyze_saju 통합 도구
  * 모든 사주 분석 기능을 하나로 통합
  */
-import { calculateSaju } from '../lib/saju.js';
+import { calculateSaju, optionsFromToolArgs } from '../lib/saju.js';
 import { analyzeFortune } from '../lib/fortune.js';
 import { selectYongSin as selectYongSinOrig } from '../lib/yong_sin.js';
 import { SchoolComparator } from '../lib/school_comparator.js';
@@ -11,7 +11,7 @@ import { InterpretationSettings } from '../lib/interpretation_settings.js';
 export async function handleAnalyzeSaju(args) {
     const { birthDate, birthTime, birthCity, calendar = 'solar', isLeapMonth = false, gender, analysisType, fortuneType, schools, method, } = args;
     // 사주 계산
-    const sajuData = calculateSaju(birthDate, birthTime, calendar, isLeapMonth, gender, birthCity);
+    const sajuData = calculateSaju(birthDate, birthTime, calendar, isLeapMonth, gender, birthCity, optionsFromToolArgs(args));
     switch (analysisType) {
         case 'basic':
             // 기본 사주팔자만 반환
