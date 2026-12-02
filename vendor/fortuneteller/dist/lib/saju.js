@@ -16,6 +16,7 @@ import { analyzeDayMasterStrength } from './day_master_strength.js';
 import { determineGyeokGuk } from './gyeok_guk.js';
 import { selectYongSin } from './yong_sin.js';
 import { sajuCache, generateSajuCacheKey } from './performance_cache.js';
+import { calculateDaeUn } from './dae_un.js';
 const SEOUL_TZ = 'Asia/Seoul';
 function pillarFromCanonical(text) {
     const value = String(text ?? '');
@@ -46,6 +47,8 @@ export function optionsFromToolArgs(args = {}) {
         options.solarTermMonthIndex = Number(args.solarTermMonthIndex);
     if (args.displayCity)
         options.displayCity = args.displayCity;
+    if (args.manseryeokDaeun)
+        options.manseryeokDaeun = args.manseryeokDaeun;
     return options;
 }
 /**
@@ -57,9 +60,10 @@ export function calculateSaju(birthDate, birthTime, calendar, isLeapMonth, gende
     const settings = options && typeof options === 'object' ? options : {};
     const canonical = settings.canonicalPillars;
     const resolvedBirthCity = settings.displayCity || resolveBirthCityForSaju(birthCity);
+    const daeunKey = settings.manseryeokDaeun?.pillars?.map((pillar) => `${pillar.age}${pillar.korean}`).join(',') || '';
     const canonicalKey = canonical
-        ? `${canonical.year}${canonical.month}${canonical.day}${canonical.hour}:${settings.instantUtcMs}:${settings.solarTermMonthIndex}:${settings.displayCity || ''}`
-        : '';
+        ? `${canonical.year}${canonical.month}${canonical.day}${canonical.hour}:${settings.instantUtcMs}:${settings.solarTermMonthIndex}:${settings.displayCity || ''}:${daeunKey}`
+        : daeunKey;
     // 캐시 체크
     const cacheKey = `${generateSajuCacheKey(birthDate, birthTime, calendar, isLeapMonth, gender, resolvedBirthCity)}:${canonicalKey}`;
     const cached = sajuCache.get(cacheKey);
@@ -172,6 +176,10 @@ export function calculateSaju(birthDate, birthTime, calendar, isLeapMonth, gende
         hanja: gyeokGukAnalysis.hanja,
         description: gyeokGukAnalysis.description,
     };
+    if (settings.manseryeokDaeun?.pillars?.length) {
+        sajuData.manseryeokDaeun = settings.manseryeokDaeun;
+        sajuData.daeUn = calculateDaeUn(sajuData);
+    }
     // 용신 선정
     const yongSinAnalysis = selectYongSin(sajuData);
     sajuData.yongSin = {

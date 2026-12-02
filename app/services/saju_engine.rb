@@ -28,11 +28,13 @@ class SajuEngine
     birth_time = format("%<hour>02d:%<minute>02d", hour: time.hour, minute: time.min)
     birth_city = input[:birthplace].to_s
     leap_month = input[:is_leap_month] == true
+    longitude = normalize_longitude(input[:longitude])
     payload = {
       year: date.year, month: date.month, day: date.day, hour: time.hour, minute: time.min,
       calendar: calendar, is_leap_month: leap_month, birth_city: birth_city,
       timezone: timezone, gender: gender, day_boundary: day_boundary
     }
+    payload[:longitude] = longitude unless longitude.nil?
     stdout, stderr, status = Open3.capture3("node", Rails.root.join("script/calculate_saju.mjs").to_s, stdin_data: JSON.generate(payload))
     raise ArgumentError, stderr.presence || "Saju calculation failed" unless status.success?
 
@@ -56,7 +58,8 @@ class SajuEngine
         birthplace: birth_city,
         timezone: timezone,
         gender: gender,
-        day_boundary: day_boundary
+        day_boundary: day_boundary,
+        longitude: longitude
       }
     )
     ensure_pillars_agree!(chart)
@@ -82,7 +85,17 @@ class SajuEngine
       is_leap_month: leap_month,
       canonical_pillars: chart.fetch(:pillars),
       instant_utc_ms: trace.fetch(:instant_utc_ms),
-      solar_term_month_index: trace[:solar_term_month_index]
+      solar_term_month_index: trace[:solar_term_month_index],
+      manseryeok_daeun: manseryeok_daeun(chart[:luck_pillars])
+    }
+  end
+
+  def self.manseryeok_daeun(luck)
+    luck ||= {}
+    {
+      start_age: luck[:start_age],
+      forward: luck[:forward],
+      pillars: Array(luck[:pillars]).map { |pillar| { age: pillar[:age], korean: pillar[:korean] } }
     }
   end
 
@@ -100,6 +113,16 @@ class SajuEngine
     end
   end
 
+  def self.validate_input!(input)
+    Date.iso8601(input.fetch(:birth_date).to_s)
+    normalize_gender(input[:gender])
+    normalize_timezone(input[:timezone])
+    normalize_day_boundary(input[:day_boundary])
+    normalize_longitude(input[:longitude])
+    parse_birth_time(input.fetch(:birth_time))
+    true
+  end
+
   def self.normalize_gender(value)
     gender = value.to_s.strip
     return gender if VALID_GENDERS.include?(gender)
@@ -113,6 +136,17 @@ class SajuEngine
     timezone
   rescue TZInfo::InvalidTimezoneIdentifier
     raise ArgumentError, "invalid timezone - #{value.inspect}"
+  end
+
+  def self.normalize_longitude(value)
+    return if value.blank?
+
+    longitude = Float(value)
+    return longitude if longitude.between?(-180, 180)
+
+    raise ArgumentError, "invalid longitude - #{value.inspect}"
+  rescue ArgumentError, TypeError
+    raise ArgumentError, "invalid longitude - #{value.inspect}"
   end
 
   def self.normalize_day_boundary(value)
@@ -133,5 +167,5 @@ class SajuEngine
     end
     raise ArgumentError, "invalid time format - #{value.inspect}"
   end
-  private_class_method :fortune_payload, :ensure_pillars_agree!, :interpreted_pillars, :normalize_gender, :normalize_timezone, :normalize_day_boundary, :parse_birth_time
+  private_class_method :fortune_payload, :manseryeok_daeun, :ensure_pillars_agree!, :interpreted_pillars, :normalize_gender, :normalize_timezone, :normalize_longitude, :normalize_day_boundary, :parse_birth_time
 end

@@ -2,20 +2,46 @@
  * 대운(大運) 계산 시스템
  * 10년 단위의 큰 흐름 운세 분석
  */
-import { getHeavenlyStemByIndex } from '../data/heavenly_stems.js';
-import { getEarthlyBranchByIndex } from '../data/earthly_branches.js';
+import { getHeavenlyStemByIndex, getHeavenlyStemByKorean } from '../data/heavenly_stems.js';
+import { getEarthlyBranchByIndex, getEarthlyBranchByKorean } from '../data/earthly_branches.js';
 import { getNextJieSolarTermByInstant, getPreviousJieSolarTermByInstant } from '../data/solar_terms.js';
 import { daeUnCache, generateDaeUnCacheKey } from './performance_cache.js';
 import { birthInstantForSaju } from '../utils/date.js';
 /**
  * 대운 계산 메인 함수 (캐싱 적용)
  */
+function periodsFromManseryeok(daeun) {
+    return (daeun.pillars || []).map((pillar) => {
+        const chars = [...String(pillar.korean || '')];
+        const stem = getHeavenlyStemByKorean(chars[0]);
+        const branch = getEarthlyBranchByKorean(chars[1]);
+        const age = Number(pillar.age);
+        if (!stem || !branch || !Number.isFinite(age)) {
+            throw new Error('invalid manseryeok daeun pillar');
+        }
+        return {
+            startAge: age,
+            endAge: age + 9,
+            stem: stem.korean,
+            branch: branch.korean,
+            stemElement: stem.element,
+            branchElement: branch.element,
+            pillarIndex: 0,
+        };
+    });
+}
 export function calculateDaeUn(sajuData, lifespan = 120) {
-    // 캐시 체크
-    const cacheKey = generateDaeUnCacheKey(sajuData.birthDate, sajuData.birthTime, sajuData.birthCity, sajuData.year.stem, sajuData.month.stem, sajuData.gender);
+    // 캐시 체크. 만세력 대운이 있으면 절기표가 다른 시작 나이를 쓰지 않는다.
+    const overrideKey = sajuData.manseryeokDaeun?.pillars?.map((pillar) => `${pillar.age}${pillar.korean}`).join(',') || '';
+    const cacheKey = `${generateDaeUnCacheKey(sajuData.birthDate, sajuData.birthTime, sajuData.birthCity, sajuData.year.stem, sajuData.month.stem, sajuData.gender)}:${overrideKey}`;
     const cached = daeUnCache.get(cacheKey);
     if (cached) {
         return cached;
+    }
+    if (sajuData.manseryeokDaeun?.pillars?.length) {
+        const overridden = periodsFromManseryeok(sajuData.manseryeokDaeun);
+        daeUnCache.set(cacheKey, overridden);
+        return overridden;
     }
     const daeUnPeriods = [];
     // 1. 대운 시작 나이 계산 (간단화: 남자 양년생/여자 음년생은 순행, 그 외는 역행)

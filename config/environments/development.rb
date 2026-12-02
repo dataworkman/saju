@@ -20,10 +20,10 @@ Rails.application.configure do
     enable_starttls_auto: true
   }
   config.action_mailer.default_url_options = { host: ENV.fetch("APP_HOST", "localhost:3000") }
-  # Development stays on an in-process cache, so a report link works only in this process.
-  # Production uses solid_cache. ReportCache encrypts the payload either way.
+  # Shared with other processes in development. Payloads stay encrypted in ReportCache.
   config.action_controller.perform_caching = true
-  config.cache_store = :memory_store
+  config.cache_store = :solid_cache_store
+  config.active_job.queue_adapter = :solid_queue
   # Customer readings are not application records. solid_cache_entries holds encrypted report ciphertext only.
   config.active_record.migration_error = false
   # Settings specified here will take precedence over those in config/application.rb.
@@ -50,8 +50,7 @@ Rails.application.configure do
     config.action_controller.perform_caching = false
   end
 
-  # Change to :null_store to avoid any caching.
-  config.cache_store = :memory_store
+  # solid_cache_store is set above so a report link survives another Puma process.
 
   # Print deprecation notices to the Rails logger.
   config.active_support.deprecation = :log

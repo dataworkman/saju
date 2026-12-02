@@ -4,6 +4,8 @@ source "https://rubygems.org"
 gem "rails", "~> 8.1.3"
 # Shared report cache for multi-worker production. Payloads are encrypted in ReportCache.
 gem "solid_cache"
+# Background PDF and email delivery. Job arguments are opaque cache tokens, not birth data.
+gem "solid_queue"
 # The modern asset pipeline for Rails [https://github.com/rails/propshaft]
 gem "propshaft"
 # Use postgresql as the database for Active Record

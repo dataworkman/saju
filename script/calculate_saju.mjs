@@ -56,14 +56,61 @@ const GLOBAL_CITY_LONGITUDE = {
   "shanghai": 121.4737,
   "taipei": 121.5654,
   "singapore": 103.8198,
+  "paris": 2.3522,
+  "berlin": 13.405,
+  "rome": 12.4964,
+  "madrid": -3.7038,
+  "amsterdam": 4.9041,
+  "sydney": 151.2093,
+  "melbourne": 144.9631,
+  "auckland": 174.7633,
+  "hong kong": 114.1694,
+  "bangkok": 100.5018,
+  "hanoi": 105.8342,
+  "jakarta": 106.8456,
+  "manila": 120.9842,
+  "mumbai": 72.8777,
+  "delhi": 77.209,
+  "dubai": 55.2708,
+  "cairo": 31.2357,
+  "johannesburg": 28.0473,
+  "mexico city": -99.1332,
+  "miami": -80.1918,
+  "montreal": -73.5673,
+  "뉴욕": -74.006,
+  "뉴요크": -74.006,
+  "로스앤젤레스": -118.2437,
+  "로스엔젤레스": -118.2437,
+  "엘에이": -118.2437,
+  "덴버": -104.9903,
+  "시카고": -87.6298,
+  "런던": -0.1276,
+  "파리": 2.3522,
+  "도쿄": 139.6503,
+  "오사카": 135.5023,
+  "베이징": 116.4074,
+  "상하이": 121.4737,
+  "시드니": 151.2093,
 };
 
 function normalizeCity(rawCity) {
   return String(rawCity || "").trim().split(/[，,]/)[0].trim();
 }
 
-function resolveLongitude(rawCity) {
+function explicitLongitude(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const longitude = Number(value);
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    throw new Error(`invalid longitude: ${value}`);
+  }
+  return longitude;
+}
+
+function resolveLongitude(rawCity, explicit) {
   const city = normalizeCity(rawCity);
+  if (explicit !== null) {
+    return { city: city || "좌표", lookupKey: "explicit", longitude: explicit, source: "explicit" };
+  }
   if (!city) return { city: "서울", lookupKey: "서울", longitude: KOREA_CITY_LONGITUDE["서울"], source: "korea-table" };
 
   const lower = city.toLowerCase().replace(/\./g, "").replace(/\s+/g, " ");
@@ -188,7 +235,7 @@ try {
   // of time are the true-solar-time correction on top of that instant.
   const { utcMs, offsetMinutes } = wallClockToUtc(year, month, day, hour, minute, timeZone);
   const kstWall = fixedOffsetWall(utcMs, KST_OFFSET_MINUTES);
-  const resolved = resolveLongitude(input.birth_city);
+  const resolved = resolveLongitude(input.birth_city, explicitLongitude(input.longitude));
   const trueSolarTime = resolved.longitude === null ? undefined : {
     longitude: resolved.longitude,
     applyEquationOfTime: true,
@@ -218,6 +265,9 @@ try {
     ten_gods: result.tenGods,
     void_branches: result.voidBranches,
     luck_pillars: {
+      source: "manseryeok",
+      forward: result.luckPillars?.forward ?? null,
+      start_age: result.luckPillars?.startAge ?? null,
       pillars: Array.isArray(result.luckPillars) ? result.luckPillars : (result.luckPillars?.pillars || []),
     },
     calculation_trace: {

@@ -73,6 +73,19 @@ function calculateDaeunPillar(monthStem, monthBranch, 順逆, 순서) {
  * 대운 목록 생성
  */
 export function calculateDaeunList(saju, maxAge = 100) {
+    if (saju.manseryeokDaeun?.pillars?.length) {
+        return saju.manseryeokDaeun.pillars.filter((pillar) => Number(pillar.age) <= maxAge).map((pillar) => {
+            const chars = [...String(pillar.korean || '')];
+            return {
+                startAge: Number(pillar.age),
+                endAge: Number(pillar.age) + 9,
+                stem: chars[0],
+                branch: chars[1],
+                pillar: `${chars[0]}${chars[1]}`,
+                element: null,
+            };
+        });
+    }
     const gender = saju.gender;
     const monthStem = saju.month.stem;
     const monthBranch = saju.month.branch;

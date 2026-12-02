@@ -1,0 +1,19 @@
+<%= render "shared/nav" %>
+<main class="webtoon-flow">
+  <section class="flow-scene flow-review-scene">
+    <p class="scene-label"><%= current_locale == :ko ? "장면 03 · 리딩을 펼치는 중" : "SCENE 03 · UNFOLDING" %></p>
+    <% if @state == "ready" %>
+      <h1><%= current_locale == :ko ? "리딩이" : "Your reading" %><br><em><%= current_locale == :ko ? "준비됐어요." : "is ready." %></em></h1>
+      <div class="speech speech-left"><%= current_locale == :ko ? "PDF도 이메일로 보냈습니다. 아래 링크는 한 번만 열립니다." : "The PDF is on its way to your email. The link below can be opened once." %></div>
+      <%= link_to(current_locale == :ko ? "리딩 열기" : "Open my reading", reading_report_path(@token, locale: current_locale), class: "button button-primary") %>
+    <% elsif @state == "failed" %>
+      <h1><%= current_locale == :ko ? "리딩을" : "The reading" %><br><em><%= current_locale == :ko ? "만들지 못했습니다." : "was not created." %></em></h1>
+      <p class="form-error"><%= status_failure_message(@error_code) %></p>
+      <%= link_to(current_locale == :ko ? "다시 입력하기" : "Start again", new_reading_path(locale: current_locale), class: "text-link") %>
+    <% else %>
+      <meta http-equiv="refresh" content="2">
+      <h1><%= current_locale == :ko ? "사주를 계산하고" : "Calculating your chart" %><br><em><%= current_locale == :ko ? "PDF를 만들고 있어요." : "and preparing the PDF." %></em></h1>
+      <div class="speech speech-left"><%= current_locale == :ko ? "이 페이지는 잠시 후 자동으로 갱신됩니다. 창을 닫아도 이메일로 PDF가 도착합니다." : "This page refreshes on its own. You can close it; the PDF will still arrive by email." %></div>
+    <% end %>
+  </section>
+</main>

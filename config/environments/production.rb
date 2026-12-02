@@ -16,6 +16,7 @@ Rails.application.configure do
   # Shared across Puma workers. Report values are encrypted by ReportCache
   # (15 minutes, deleted on first view) so the table does not hold plaintext birth data.
   config.cache_store = :solid_cache_store
+  config.active_job.queue_adapter = :solid_queue
   # Settings specified here will take precedence over those in config/application.rb.
 
   # Code is not reloaded between requests.
