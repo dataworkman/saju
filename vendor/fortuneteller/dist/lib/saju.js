@@ -3,8 +3,8 @@
  */
 import { differenceInCalendarDays } from 'date-fns';
 import { formatInTimeZone, toDate } from 'date-fns-tz';
-import { getHeavenlyStemByIndex } from '../data/heavenly_stems.js';
-import { getEarthlyBranchByIndex, analyzeBranchRelations, checkWolRyeong, calculateJiJangGanStrength } from '../data/earthly_branches.js';
+import { getHeavenlyStemByIndex, getHeavenlyStemByKorean } from '../data/heavenly_stems.js';
+import { getEarthlyBranchByIndex, getEarthlyBranchByKorean, analyzeBranchRelations, checkWolRyeong, calculateJiJangGanStrength } from '../data/earthly_branches.js';
 import { getCurrentSolarTerm, getSolarTermMonthIndex } from '../data/solar_terms.js';
 import { WUXING_DATA } from '../data/wuxing.js';
 import { convertCalendar } from './calendar.js';
@@ -17,33 +17,89 @@ import { determineGyeokGuk } from './gyeok_guk.js';
 import { selectYongSin } from './yong_sin.js';
 import { sajuCache, generateSajuCacheKey } from './performance_cache.js';
 const SEOUL_TZ = 'Asia/Seoul';
+function pillarFromCanonical(text) {
+    const value = String(text ?? '');
+    const chars = [...value];
+    if (chars.length !== 2) {
+        throw new Error(`invalid canonical pillar: ${value}`);
+    }
+    const stem = getHeavenlyStemByKorean(chars[0]);
+    const branch = getEarthlyBranchByKorean(chars[1]);
+    if (!stem || !branch) {
+        throw new Error(`invalid canonical pillar: ${value}`);
+    }
+    return {
+        stem: stem.korean,
+        branch: branch.korean,
+        stemElement: stem.element,
+        branchElement: branch.element,
+        yinYang: stem.yinYang,
+    };
+}
+export function optionsFromToolArgs(args = {}) {
+    const options = {};
+    if (args.canonicalPillars)
+        options.canonicalPillars = args.canonicalPillars;
+    if (args.instantUtcMs != null && args.instantUtcMs !== '')
+        options.instantUtcMs = Number(args.instantUtcMs);
+    if (args.solarTermMonthIndex != null && args.solarTermMonthIndex !== '')
+        options.solarTermMonthIndex = Number(args.solarTermMonthIndex);
+    if (args.displayCity)
+        options.displayCity = args.displayCity;
+    return options;
+}
 /**
  * 생년월일시로부터 사주팔자 계산 (캐싱 적용)
+ * options.canonicalPillars 가 있으면 연·월·일·시주는 그 값(만세력)을 쓰고,
+ * 십성·용신·신살은 그 기둥으로 다시 계산한다.
  */
-export function calculateSaju(birthDate, birthTime, calendar, isLeapMonth, gender, birthCity) {
-    const resolvedBirthCity = resolveBirthCityForSaju(birthCity);
+export function calculateSaju(birthDate, birthTime, calendar, isLeapMonth, gender, birthCity, options) {
+    const settings = options && typeof options === 'object' ? options : {};
+    const canonical = settings.canonicalPillars;
+    const resolvedBirthCity = settings.displayCity || resolveBirthCityForSaju(birthCity);
+    const canonicalKey = canonical
+        ? `${canonical.year}${canonical.month}${canonical.day}${canonical.hour}:${settings.instantUtcMs}:${settings.solarTermMonthIndex}:${settings.displayCity || ''}`
+        : '';
     // 캐시 체크
-    const cacheKey = generateSajuCacheKey(birthDate, birthTime, calendar, isLeapMonth, gender, resolvedBirthCity);
+    const cacheKey = `${generateSajuCacheKey(birthDate, birthTime, calendar, isLeapMonth, gender, resolvedBirthCity)}:${canonicalKey}`;
     const cached = sajuCache.get(cacheKey);
     if (cached) {
         return cached;
     }
-    // 음력을 양력으로 변환
+    // 음력을 양력으로 변환. 윤달 플래그를 함께 넘긴다.
+    // 만세력 기둥을 받은 경우에는 호출자가 이미 양력으로 바꾼 날짜를 넘긴다.
     let solarDate = birthDate;
-    if (calendar === 'lunar') {
-        const conversion = convertCalendar(birthDate, 'lunar', 'solar');
+    if (!canonical && calendar === 'lunar') {
+        const conversion = convertCalendar(birthDate, 'lunar', 'solar', Boolean(isLeapMonth));
         solarDate = conversion.convertedDate;
     }
-    // 출생 벽시계(썸머타임) + 출생지 경도 보정(동경 135° 대비)
-    const adjustedDate = getAdjustedBirthInstantForSaju(solarDate, birthTime, resolvedBirthCity);
-    // 연주 계산
-    const yearPillar = calculateYearPillar(adjustedDate);
-    // 월주 계산
-    const monthPillar = calculateMonthPillar(adjustedDate, yearPillar);
-    // 일주 계산
-    const dayPillar = calculateDayPillar(adjustedDate);
-    // 시주 계산
-    const hourPillar = calculateHourPillar(adjustedDate, dayPillar);
+    let adjustedDate;
+    if (settings.instantUtcMs != null && settings.instantUtcMs !== '') {
+        adjustedDate = new Date(Number(settings.instantUtcMs));
+        if (Number.isNaN(adjustedDate.getTime())) {
+            throw new Error('invalid instantUtcMs');
+        }
+    }
+    else {
+        // 출생 벽시계(썸머타임) + 출생지 경도 보정(동경 135° 대비)
+        adjustedDate = getAdjustedBirthInstantForSaju(solarDate, birthTime, resolvedBirthCity);
+    }
+    let yearPillar;
+    let monthPillar;
+    let dayPillar;
+    let hourPillar;
+    if (canonical) {
+        yearPillar = pillarFromCanonical(canonical.year);
+        monthPillar = pillarFromCanonical(canonical.month);
+        dayPillar = pillarFromCanonical(canonical.day);
+        hourPillar = pillarFromCanonical(canonical.hour);
+    }
+    else {
+        yearPillar = calculateYearPillar(adjustedDate);
+        monthPillar = calculateMonthPillar(adjustedDate, yearPillar);
+        dayPillar = calculateDayPillar(adjustedDate);
+        hourPillar = calculateHourPillar(adjustedDate, dayPillar);
+    }
     // 오행 개수 세기
     const wuxingCount = {
         목: 0,
@@ -73,6 +129,7 @@ export function calculateSaju(birthDate, birthTime, calendar, isLeapMonth, gende
         birthDate,
         birthTime,
         birthCity: resolvedBirthCity,
+        birthInstantUtc: adjustedDate,
         calendar,
         isLeapMonth,
         gender,
@@ -94,8 +151,9 @@ export function calculateSaju(birthDate, birthTime, calendar, isLeapMonth, gende
     const branches = [yearPillar.branch, monthPillar.branch, dayPillar.branch, hourPillar.branch];
     sajuData.branchRelations = analyzeBranchRelations(branches);
     // 지장간 세력 계산
-    const currentSolarTerm = getCurrentSolarTerm(adjustedDate);
-    const monthIndex = getSolarTermMonthIndex(currentSolarTerm);
+    const monthIndex = Number.isInteger(settings.solarTermMonthIndex)
+        ? settings.solarTermMonthIndex
+        : getSolarTermMonthIndex(getCurrentSolarTerm(adjustedDate));
     sajuData.jiJangGan = {
         year: calculateJiJangGanStrength(yearPillar.branch, monthIndex),
         month: calculateJiJangGanStrength(monthPillar.branch, monthIndex),

@@ -2,14 +2,14 @@
  * get_fortune_by_period 통합 도구
  * 시간대별 운세를 하나의 도구로 통합
  */
-import { calculateSaju } from '../lib/saju.js';
+import { calculateSaju, optionsFromToolArgs } from '../lib/saju.js';
 import { analyzeSeUn, getMultipleSeUn } from '../lib/se_un.js';
 import { analyzeWolUn } from '../lib/wol_un.js';
 import { analyzeIljin } from '../lib/iljin_analysis.js';
 export function handleGetFortuneByPeriod(args) {
     const { birthDate, birthTime, birthCity, calendar = 'solar', isLeapMonth = false, gender, periodType, target, count = 5, } = args;
     // 사주 계산
-    const sajuData = calculateSaju(birthDate, birthTime, calendar, isLeapMonth, gender, birthCity);
+    const sajuData = calculateSaju(birthDate, birthTime, calendar, isLeapMonth, gender, birthCity, optionsFromToolArgs(args));
     switch (periodType) {
         case 'year': {
             if (!target) {

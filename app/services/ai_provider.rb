@@ -8,26 +8,11 @@ class AiProvider
     return generate_with_gemini(structured_findings, report_schema: report_schema, locale: locale) if ENV["GEMINI_API_KEY"].present?
 
     raise "Gemini API key is not configured; refusing to create an unverified reading"
-
-    grouped = structured_findings.group_by { |finding| finding[:category] }
-    korean = locale.to_s == "ko"
-    core = structured_findings.first || {}
-    {
-      introduction: korean ? "이번 결과는 일주 #{core[:day_pillar] || "—"}, 가장 많은 오행 #{core[:dominant_element] || "—"}, 보완할 오행 #{core[:weak_element] || "—"}을 기준으로 읽었습니다. 어려운 용어보다 실제 생활에서 확인할 수 있는 행동으로 설명합니다." : "This reading uses your day pillar #{core[:day_pillar] || "—"}, strongest element #{core[:dominant_element] || "—"}, and element to support #{core[:weak_element] || "—"}. Treat it as practical reflection, not a verdict about fate.",
-      sections: report_schema.filter_map do |category|
-        finding = grouped[category]&.first
-        if finding
-          { title: korean ? korean_title(category) : (finding[:title] || category), body: korean ? korean_body(finding) : finding[:text], takeaway: korean ? engine_takeaway(finding) : "A reflection: #{finding[:takeaway]}" }
-        end
-      end,
-      disclaimer: korean ? "사주는 전통 문화적 해석 체계입니다. 이 리포트는 자기 성찰과 참고를 위한 것이며 의학·법률·재정 또는 전문적 조언이나 미래 결과의 보장이 아닙니다." : "Saju is a traditional cultural interpretation system. This reading is for reflection, not a prediction or medical, legal, financial, or professional advice."
-    }
   end
 
   def self.generate_with_gemini(findings, report_schema:, locale:)
     model = ENV.fetch("GEMINI_MODEL", "gemini-2.5-flash-lite")
     uri = URI("https://generativelanguage.googleapis.com/v1beta/models/#{model}:generateContent")
-    uri.query = URI.encode_www_form(key: ENV.fetch("GEMINI_API_KEY"))
     prompt = <<~PROMPT
       You are the writer for a Korean/English webtoon-style Saju reading.
       The Four Pillars and fortune values below are already calculated. Do not recalculate them,
@@ -58,6 +43,7 @@ class AiProvider
     PROMPT
     request = Net::HTTP::Post.new(uri)
     request["Content-Type"] = "application/json"
+    request["x-goog-api-key"] = ENV.fetch("GEMINI_API_KEY")
     request.body = JSON.generate({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.9, maxOutputTokens: 9000 } })
     response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 30) { |http| http.request(request) }
     raise "Gemini API request failed (#{response.code})" unless response.is_a?(Net::HTTPSuccess)

@@ -1,0 +1,16 @@
+default: &default
+  store_options:
+    max_age: <%= 1.hour.to_i %>
+    namespace: <%= Rails.env %>
+
+development:
+  <<: *default
+  database: primary
+
+test:
+  <<: *default
+  database: primary
+
+production:
+  <<: *default
+  database: primary
